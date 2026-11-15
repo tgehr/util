@@ -1047,6 +1047,36 @@ struct PersistentMap(K_, V_, alias eq_, alias h_, alias live_=null){
 		import std.array: array;
 		return r.map!(e=>e.v).array;
 	}
+	void eachDifference(ref PersistentMap rhs,scope void delegate(K) dg){ // (the keys whose entries may differ from those of `rhs`, in no particular order, possibly repeated: the maps share the subtrees that neither changed since a copy, whose entries are the same; values are compared by identity)
+		static void each(Node* n,scope void delegate(K) dg){
+			if(!n) return;
+			foreach(ref e;entries(n)[0..numData(n)]) dg(e.k);
+			foreach(c;children(n)[0..numChildren(n)]) each(c,dg);
+		}
+		static void diff(Node* a,Node* b,uint shift,scope void delegate(K) dg){
+			if(a is b) return;
+			if(!a||!b||shift>=hashBits){
+				each(a,dg);
+				each(b,dg);
+				return;
+			}
+			foreach(s;0..width){
+				auto bit=1u<<s;
+				auto ea=a.dataMap&bit?&entries(a)[index(a.dataMap,bit)]:null,eb=b.dataMap&bit?&entries(b)[index(b.dataMap,bit)]:null;
+				auto ca=a.nodeMap&bit?children(a)[index(a.nodeMap,bit)]:null,cb=b.nodeMap&bit?children(b)[index(b.nodeMap,bit)]:null;
+				if(ea&&eb&&eq_(ea.k,eb.k)&&ea.v is eb.v) continue;
+				if(ca&&cb){
+					diff(ca,cb,shift+bits,dg);
+					continue;
+				}
+				if(ea) dg(ea.k);
+				if(eb) dg(eb.k);
+				each(ca,dg);
+				each(cb,dg);
+			}
+		}
+		diff(root,rhs.root,0,dg);
+	}
 	void eachKey(scope void delegate(K) dg){ // (in no particular order; the map does not change meanwhile)
 		void visit(Node* n){
 			if(!n) return;

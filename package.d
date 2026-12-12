@@ -490,21 +490,12 @@ alias ℤ=BigInt;
 
 ℤ gcd(ℤ a,ℤ b){
 	if(a<0||b<0) return gcd(abs(a),abs(b));
-	ℤ f=1;
-Lstart:;
-	if(a==b) return a*f;
-	if(b>a) swap(a,b);
-	if(b==0) return a*f;
-
-	/+if(!(a%2)&&!(b%2)) return 2*gcd(a/2,b/2);
-	else if(!(b%2)) return gcd(a,b/2);
-	else if(!(a%2)) return gcd(a/2,b);
-	return gcd(a-b,b);+/
-	if(!(a%2)&&!(b%2)){f*=2; a/=2; b/=2; goto Lstart;}
-	else if(!(b%2)){b/=2; goto Lstart;}
-	else if(!(a%2)){a/=2; goto Lstart;}
-	a-=b; goto Lstart;
-
+	while(b!=0){
+		auto r=a%b;
+		a=b;
+		b=r;
+	}
+	return a;
 }
 
 ℤ lcm(ℤ a,ℤ b){ return a*(b/gcd(a,b)); }

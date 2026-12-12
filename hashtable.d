@@ -516,7 +516,7 @@ struct HSet(T_,alias eq, alias h, Storage storage_=Storage.compact, bool storeHa
 	bool opEquals(ref HSet rhs){
 		return payload==rhs.payload;
 	}
-	static if(is(typeof(text(T.init)))) string toString(){
+	string toString()() if(is(typeof(text(T.init)))){
 		string r="{";
 		foreach(x;this) r~=text(x)~", ";
 		if(r.length>2) r=r[0..$-2];

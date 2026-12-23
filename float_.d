@@ -8,13 +8,16 @@ bool containsDotOrExp(scope const string s){
 	        return true;
     return false;
 }
-bool roundTrips(T)(scope const string s,T x)if(isFloatingPoint!T){
-    try{
-	    auto t=cast()s;
-        return parse!T(t)==x;
-    }catch (ConvException){
-        return false;
-    }
+bool roundTrips(T)(scope const string s,T x)if(isFloatingPoint!T){ // (with the correctly rounded conversion of the C library: `std.conv.parse` is not, e.g., it reads `-1.387781091909983` as `-1.3877810919099831`, the next `double`, so that the shortest text did not read back as the value)
+	import core.stdc.stdlib:strtof,strtod,strtold;
+	import std.string:toStringz;
+	auto z=s.toStringz;
+	immutable(char)* end;
+	static if(is(T==float)) T r=strtof(z,&end);
+	else static if(is(T==double)) T r=strtod(z,&end);
+	else T r=strtold(z,&end);
+	if(end is z||*end!='\0') return false;
+	return r==x;
 }
 string normalizeExponent(T)(string s, T x)if(isFloatingPoint!T){
     size_t epos=size_t.max;

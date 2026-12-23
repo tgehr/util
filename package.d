@@ -572,10 +572,38 @@ struct ℚ{
 }
 
 long toLong(ℤ a){ return a.to!string.to!long; } // TODO: do properly
-double toDouble(ℤ a){ return a.to!string.to!double; } // TODO: do properly
-double toDouble(ℚ a){ return toReal(a.num)/toReal(a.den); } // TODO: do properly
-real toReal(ℤ a){ return a.to!string.to!real; } // TODO: do properly
-real toReal(ℚ a){ return toReal(a.num)/toReal(a.den); } // TODO: do properly
+private T roundRational(T)(ℤ num,ℤ den)if(isFloatingPoint!T)in{ assert(den>0); }do{ // (the nearest value of type `T` to `num/den`, ties to even, as `strtod` converts decimal text: the quotient of the converted numerator and denominator is rounded twice, e.g., for `1.387781091909983`)
+	import std.math:ldexp;
+	import core.bitop:bsr;
+	if(num==0) return T(0);
+	bool neg=num<0;
+	if(neg) num=-num;
+	static long bitLength(ℤ x){ // (of a positive integer)
+		auto n=x.ulongLength;
+		return cast(long)(n-1)*64+bsr(x.getDigit!ulong(n-1))+1;
+	}
+	enum long p=T.mant_dig,emin=T.min_exp-1; // (bits of the significand, exponent of the smallest normal value)
+	long s=p+2-(bitLength(num)-bitLength(den)); // (`q=⌊num·2^s/den⌋` has `p+2` or `p+3` bits)
+	ℤ q,r;
+	if(s>=0){ auto n=num<<s; q=n/den; r=n%den; }
+	else{ auto d=den<<(-s); q=num/d; r=num%d; }
+	long b=bitLength(q),e=b-1-s; // (`num/den` is in `[2^e,2^(e+1))`)
+	long drop=b-p; // (the bits of `q` below the significand, more for subnormal values)
+	if(e<emin) drop+=emin-e;
+	ℤ m,rem;
+	if(drop<=b){ m=q>>drop; rem=q-(m<<drop); }
+	else{ m=ℤ(0); rem=q; }
+	ℤ half=ℤ(1)<<(drop-1);
+	if(rem>half||rem==half&&(r!=0||m%2==1)) m+=1;
+	if(m!=0&&bitLength(m)>p){ m>>=1; drop+=1; } // (rounded up to `2^p`)
+	T v=cast(T)m.getDigit!ulong(0);
+	v=ldexp(v,cast(int)(drop-s));
+	return neg?-v:v;
+}
+double toDouble(ℤ a){ return roundRational!double(a,ℤ(1)); }
+double toDouble(ℚ a){ return roundRational!double(a.num,a.den); }
+real toReal(ℤ a){ return roundRational!real(a,ℤ(1)); }
+real toReal(ℚ a){ return roundRational!real(a.num,a.den); }
 
 ℚ toℚ(T)(T arg)if(is(T==float)||is(T==double)||is(T==real)){
 	import std.math:ldexp,frexp,abs;

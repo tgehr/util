@@ -481,6 +481,14 @@ int opCmp(T)(T a,T b)if(is(typeof(a<b))){
 import std.bigint;
 alias ℤ=BigInt;
 
+ℤ bitAnd(ℤ a,ℤ b){ // (`a&b` of `std.bigint` is a negative zero where the result is `-2^(32·k)`, e.g., for `-2` and `-2^32+1`)
+	return a<0&&b<0?-(((-a-1)|(-b-1))+1):a&b;
+}
+ℤ bitXor(ℤ a,ℤ b){ // (as for `bitAnd`)
+	if(a<0) return b<0?(-a-1)^(-b-1):-(((-a-1)^b)+1);
+	return b<0?-((a^(-b-1))+1):a^b;
+}
+
 ℤ pow(ℤ a,ℤ b)in{assert(b>=0);}do{
 	ℤ r=1;
 	for(;b;b/=2,a*=a)
@@ -705,7 +713,9 @@ struct BitInt(bool signed=true){
 	BitInt opBinary(string op)(BitInt r)if(!op.among("<<",">>"))in{
 		assert(nbits==r.nbits);
 	}do{
-		return BitInt(nbits,mixin(`val `~op~` r.val`));
+		static if(op=="&") return BitInt(nbits,bitAnd(val,r.val));
+		else static if(op=="^") return BitInt(nbits,bitXor(val,r.val));
+		else return BitInt(nbits,mixin(`val `~op~` r.val`));
 	}
 	BitInt opBinary(string op)(size_t r)if(op.among("<<",">>")){
 		// TODO: shortcut for r>=nbits?
